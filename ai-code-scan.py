@@ -122,6 +122,9 @@ def main():
     ap.add_argument("paths", nargs="*", help="file/folder kode sumber")
     ap.add_argument("--dir", help="scan semua file kode dalam folder")
     ap.add_argument("--report", metavar="FILE", help="simpan hasil ke JSON")
+    ap.add_argument("--ci", action="store_true",
+                    help="mode CI: keluar dengan exit code 1 jika ada temuan high "
+                         "(cocok untuk memblokir pipeline)")
     args = ap.parse_args()
 
     findings = []
@@ -136,7 +139,7 @@ def main():
 
     if not findings:
         print("Tidak ada pola mencurigakan ditemukan.")
-        return
+        return 0
 
     by_file = {}
     for f in findings:
@@ -162,6 +165,10 @@ def main():
             json.dump(findings, f, indent=2)
         print(f"Laporan disimpan: {args.report}")
 
+    # Mode CI: gagalkan (exit 1) jika ada temuan high.
+    # Perlu pengembalian nilai dari main() agar bisa sys.exit.
+    return 1 if args.ci and sev_count["high"] > 0 else 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
