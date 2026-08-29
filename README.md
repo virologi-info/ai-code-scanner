@@ -1,57 +1,39 @@
 # AI Code Scanner
 
-A lightweight, dependency-free **defensive** scanner for source code that flags dangerous patterns commonly found in **AI-generated code** and **supply-chain attacks** (the dominant attack vector trend of 2025–2026).
+A lightweight, dependency-free **defensive heuristic scanner** for source code. It flags patterns commonly associated with unsafe AI-generated code, credential leakage, obfuscation, command execution, data exfiltration, and supply-chain risk.
 
 ## What it detects
 
 | Category | Examples |
-|----------|----------|
-| **Execution hazards** | `eval`, `exec`, `os.system`, `subprocess`, dynamic import, `child_process.exec` |
-| **Data exfiltration** | requests/curl to pastebin/hastebin/file.io, upload to external hosts, suspicious user-agents |
-| **Obfuscation** | long base64/hex strings, XOR loops, `eval(base64...)` combos |
-| **Supply chain** | suspicious postinstall/preinstall scripts, download-during-install, deobfuscation in setup |
-| **Insecure AI patterns** | SQL injection via concatenation, command injection, eval of user input, weak crypto |
-| **Hardcoded credentials** | passwords, API keys, private keys |
-| **AI-generated code heuristics** | swallowed exceptions, placeholder TODOs |
+|---|---|
+| Execution hazards | `eval`, `exec`, `os.system`, `subprocess`, dynamic imports |
+| Data exfiltration indicators | suspicious upload/network patterns |
+| Obfuscation | long base64/hex strings, decode/eval combinations |
+| Supply-chain indicators | suspicious install scripts/downloads |
+| Insecure patterns | SQL concatenation, command construction, weak crypto |
+| Credentials | passwords, API keys, private-key markers |
+| Review heuristics | swallowed exceptions and suspicious placeholders |
 
 ## Usage
 
 ```bash
-# Scan one or more files
-python3 ai-code-scan.py suspicious.py ai_generated.js
-
-# Scan a folder (skips node_modules, dist, build, etc.)
+python3 ai-code-scan.py suspicious.py
 python3 ai-code-scan.py --dir ./src
-
-# Save results to JSON
-python3 ai-code-scan.py ./src --report out.json
+python3 ai-code-scan.py --dir ./src --report findings.json
 ```
 
-## Example output
+For CI, `--ci` returns exit code `1` when at least one high-severity heuristic is present:
 
-```
-[suspicious.py]
-  [!] L4 subprocess/system (high, execution)
-       os.system(cmd)
-  [!] L9 URL mencurigakan (high, exfil)
-       requests.post("https://pastebin.com/api/api_post.php", data=payload)
-  [!] L12 SQL injection (concat) (high, insecure)
-       query = "SELECT * FROM users WHERE name = '" + user + "'"
+```bash
+python3 ai-code-scan.py --dir ./src --ci
 ```
 
-## Features
+## Important interpretation
 
-- **Self-contained** — no third-party dependencies, pure Python stdlib
-- **Line numbers** reported for every finding
-- **Categorized** findings (execution, exfil, obfuscation, supply_chain, insecure, credentials, ai_generated)
-- **Severity levels** (high / medium / low)
-- Skips minified/bundled files and binary formats to reduce noise
-- JSON report output
+This scanner is a **security linter / prioritization tool**, not a vulnerability confirmation engine. Regex/heuristic matches require manual validation and may produce false positives or false negatives, especially in comments, generated code, complex multi-line constructs, or language-specific syntax.
 
-## Important disclaimer
+Do not treat "no findings" as proof that code is secure.
 
-All findings are **heuristic indicators** for **manual review** and **defensive/mitigation** purposes. The presence of a flagged pattern (e.g. `eval`, `base64`, `os.system`) does **not** mean the code is malicious — many are used legitimately. Always verify results manually.
+## Development
 
-## Security note
-
-Never commit secrets/credentials into this repository. Use the tool as part of a code-review or CI pipeline to catch dangerous patterns before they ship.
+The hardening branch includes regression tests and a GitHub Actions workflow. Future improvements should prioritize language-aware parsers/AST analysis, suppressions/baselining, SARIF output, and more test fixtures rather than simply adding more regexes.
